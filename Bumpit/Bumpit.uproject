@@ -2,6 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.8",
 	"Category": "",
+	"Modules": [{ "Name": "Bumpit", "Type": "Runtime", "LoadingPhase": "Default" }],
 	"Description": "",
 	"Plugins": [
 		{
