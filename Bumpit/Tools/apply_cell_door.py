@@ -12,7 +12,7 @@ Look at the door from the workshop floor (station 0, within InteractDistance) an
                every sound in the game is muted (SM_CellSilence pushes Master to 0)
   4 Observing  the observe camera fills the whole screen with what stands around ObserveSpot - and no sound at
                all. The mouse looks around within LookYawLimit / LookPitchLimit. W, A, S or D leaves.
-               (No outside is built yet: the real-looking outside goes around ObserveSpot, far above the room.)
+               (The Downtown West street and basement lightwell are placed around ObserveSpot by apply_lightwell.py.)
   5 Leaving    dark again (ViewSwitchSeconds / 2), the sound starts coming back (SoundMix fade out)
   6 Closing    the cover slides shut with a clank while the camera glides back to where the player stood
                (CoverCloseSeconds, ReturnSeconds); then walking and looking work as before.
@@ -126,6 +126,16 @@ def box(x0, x1, y0, y1, z0, z1):
     return ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0)
 
 
+def configure_outdoor_lens(obs):
+    pp = u.PostProcessSettings()
+    for k, v in (('vignette_intensity', 0.10), ('film_grain_intensity', 0.0), ('bloom_intensity', 0.18),
+                 ('motion_blur_amount', 0.0), ('auto_exposure_speed_up', 20.0), ('auto_exposure_speed_down', 20.0)):
+        pp.set_editor_property('override_' + k, True)
+        pp.set_editor_property(k, v)
+    obs.set_editor_property('post_process_settings', pp)
+    obs.set_editor_property('post_process_blend_weight', 1.0)
+
+
 def build_door(bp):
     hw = W / 2
     sx0, sx1 = SLOT_X - SLOT_W / 2, SLOT_X + SLOT_W / 2
@@ -185,15 +195,7 @@ def build_door(bp):
     place(slot_cam, (SLOT_X, -115.0, SLOT_Z), rot=(0, 0, 90))
     obs = add_component(bp, 'ObserveCam', u.CameraComponent)
     obs.set_editor_property('auto_activate', False)
-    pp = u.PostProcessSettings()
-    for k, v in (('vignette_intensity', 0.32), ('film_grain_intensity', 0.1), ('bloom_intensity', 0.55),
-                 ('motion_blur_amount', 0.0), ('auto_exposure_speed_up', 20.0), ('auto_exposure_speed_down', 20.0)):
-        pp.set_editor_property('override_' + k, True)
-        pp.set_editor_property(k, v)
-    retro = lens.get_editor_property('post_process_settings').get_editor_property('weighted_blendables')
-    pp.set_editor_property('weighted_blendables', retro)
-    obs.set_editor_property('post_process_settings', pp)
-    obs.set_editor_property('post_process_blend_weight', 1.0)
+    configure_outdoor_lens(obs)
     obs.set_editor_property('field_of_view', PARAMS['ObserveFov'])
     obs.set_editor_property('constrain_aspect_ratio', False)
     place(obs, (OUT[0], OUT[1], OUT[2] + 230.0), rot=(0, 0, 90))
@@ -252,6 +254,7 @@ def sound(path, vol):
 
 PLACE_SLOT_CAM = """
 (fn PlaceSlotCam (Pose Fov)
+  (Class|CameraComponent|SetPostProcessBlendWeight :self (|GetSlotCam) :PostProcessBlendWeight (Class|CameraComponent|GetPostProcessBlendWeight (Class|CameraActor|GetCameraComponent (|GetViewCamera :self (|GetHud)))))
   (Transformation|SetWorldTransform :self (|GetSlotCam) :NewTransform Pose :bSweep false :bTeleport true)
   (Class|CameraComponent|SetFieldOfView :self (|GetSlotCam) :FieldOfView Fov))
 """
@@ -266,7 +269,7 @@ SET_COVER = f"""
 
 AIM_OBSERVE = """
 (fn AimObserveCam ()
-  (Transformation|SetRelativeLocationAndRotation :self (|GetObserveCam) :NewLocation (|GetObserveAt) :NewRotation (Math|Rotator|MakeRotator 0.0 (|GetLookPitch) (+ 90.0 (|GetLookYaw))) :bSweep false :bTeleport true))
+  (Transformation|SetRelativeLocationAndRotation :self (|GetObserveCam) :NewLocation (|GetObserveAt) :NewRotation (Math|Rotator|MakeRotator 0.0 (+ 22.0 (|GetLookPitch)) (+ 90.0 (|GetLookYaw))) :bSweep false :bTeleport true))
 """
 
 ADD_LOOK = """
