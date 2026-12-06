@@ -189,7 +189,7 @@ $testFile = (Resolve-Path './Bumpit/Tests/weighted_shop_playtest.py').Path
 - 최종 상점 화면에서 상품 구매 후 리롤해도 구매한 칸이 빈칸으로 남는 표시 확인.
 - 위 기록은 각 변경 단계의 결과이며, 패키징 빌드 검증을 의미하지 않는다. 이후 변경 시 해당 테스트를 재실행한다.
 - `weighted_shop_playtest.py`는 `ball_progression_playtest.py`의 실행기를 재사용하므로 두 파일을 함께 유지한다.
-- 기존 `blueprint_playtest.py`에는 이전 장애물 구매/무료 회수 규칙을 전제로 한 검사가 있다. 현재 진행 규칙의 기준 테스트로 사용하지 않는다.
+- 이전 장애물 구매/무료 회수 규칙과 초기 12크레딧을 전제로 했던 `blueprint_playtest.py`는 현재 규칙과 맞지 않아 삭제했다(필요하면 Git 기록에서 확인).
 
 `Saved`는 Git 제외 경로이므로 결과 JSON과 캡처는 로컬 생성물이다.
 
