@@ -226,6 +226,10 @@ def place_preview():
     preview.set_actor_hidden_in_game(True)
     for part in preview.get_components_by_class(unreal.PrimitiveComponent):
         part.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    # editor-only copy: it must not play music in PIE. Each change rebuilds the components, so fetch them again.
+    for name in [c.get_name() for c in preview.get_components_by_class(unreal.AudioComponent)]:
+        for prop, value in (("auto_activate", False), ("sound", None), ("volume_multiplier", 0.0)):
+            next(c for c in preview.get_components_by_class(unreal.AudioComponent) if c.get_name() == name).set_editor_property(prop, value)
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
 
 
