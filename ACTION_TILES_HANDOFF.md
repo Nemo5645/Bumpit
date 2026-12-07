@@ -35,11 +35,12 @@
 사용자 최종 확인: 지급 주기는 매 스테이지가 아닌 **매 라운드**이며, 랜덤 3개 중 무료 1개 선택이다. 액션 발판 PIE 테스트 통과: 실제 복제 공 범퍼 충돌, 양수 골 점수 합산, 모든 공의 종료 대기, 다음 라운드 재선택과 대쉬 재충전 포함. 기존 스테이지 진행/물리 분열공 회귀 테스트도 통과했다.
 
 
-### 2026-12-07 대쉬 발판 외형 정리
+### 2026-12-07 대쉬 발판 외형: 겹화살표 3개
 
-대쉬 발판이 남색 사각판과 하늘색 화살표 때문에 공방 무드와 어울리지 않아 외형만 바꿨다. 동작·크기·위치(`DrawActionCell`)는 그대로다.
+사용자 요청으로 대쉬 발판을 바닥에 깔린 겹화살표(셰브론) 3개로 바꿨다. 남은 횟수만큼 파란색, 쓴 만큼 앞(진행 방향) 화살표부터 초록색이 된다. 동작과 `DrawActionCell` 그래프는 바꾸지 않았다.
 
-- `DashBase`, `DashPip0~2` 메시: Cube → `/Engine/BasicShapes/Cylinder` (둥근 받침판, 둥근 램프 점). 레벨의 `BP_PinballTable_C_0` 인스턴스에도 동일 적용.
-- `MI_Tile_DashBase`: 낡은 놋쇠/나무 톤 (0.18, 0.105, 0.04), Glow 0.
-- `MI_Tile_Dash`(화살표): 범퍼와 같은 크림색 (0.78, 0.72, 0.59), Glow 0.5.
-- `MI_Tile_DashCharge`(남은 횟수 점): 램프 주황 (0.9, 0.25, 0.05), Glow 1.2.
+- `DrawActionCell`의 고정 위치·스케일을 그대로 쓰기 위해 메시를 각 컴포넌트 변환의 역으로 만든다. 생성기 `Tools/make_dash_chevrons.py` → `ArtSources/DashChevron/*.obj` → `/Game/Bumpit/Meshes/Dash/`.
+- `DashBase` = `SM_DashOutline`(검은 테두리, `MI_Tile_DashBase`), `DashShaft` = `SM_DashChevronUsed`(초록 화살표 3개, `MI_Tile_Dash`, 대쉬 칸이면 항상 표시), `DashPip0~2` = `SM_DashChevron0~2`(파란 화살표, `MI_Tile_DashCharge`, 남은 횟수 > i일 때 표시). 파란 화살표가 초록 위에 겹쳐 보이다가 사라지면 초록이 드러난다. Pip2가 맨 앞 화살표다.
+- `DashWingL/R`은 메시를 비워 표시하지 않는다.
+- 레벨 `BumpitCell`의 `BP_PinballTable_C_0` 인스턴스에도 같은 메시를 지정했다.
+- 색: 파랑 (0, 0.36, 0.81), 초록 (0.46, 0.79, 0.012), Glow 0.35. 테두리 (0.004, 0.004, 0.004).
