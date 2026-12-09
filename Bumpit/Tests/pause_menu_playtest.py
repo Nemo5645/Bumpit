@@ -1,6 +1,6 @@
 """Live PIE checks for apply_pause_menu.py: the menu pauses the game, blocks game input, changes the volume and
 restarts. Launch the editor with -ExecutePythonScript=<this file> -unattended. Writes Saved/Tests/pause_menu_test.json
-and quits. The ESC key and the menu clicks are not simulated: OpenMenu / CloseMenu / ChangeVolume / RestartFromMenu are
+and quits. The ESC key and the menu clicks are not simulated: OpenMenu / CloseMenu / ChangeVolumeOf / RestartFromMenu are
 called the way TickPauseMenu calls them.
 """
 import json, sys, time, traceback
@@ -42,15 +42,24 @@ def exercise(h):
     u.SystemLibrary.execute_console_command(world, 'Shot showui', pc)  # main page
     for _ in range(8): yield
 
-    check(abs(p(h, 'MenuVolume') - 1.0) < 1e-4, 'Volume starts at 100%')
-    call(h, 'ChangeVolume', 0.1)
-    check(abs(p(h, 'MenuVolume') - 1.0) < 1e-4, 'Volume stops at 100%')
-    for _ in range(3): call(h, 'ChangeVolume', -0.1)
-    check(abs(p(h, 'MenuVolume') - 0.7) < 1e-4, f'Three steps down is 70%: {p(h, "MenuVolume")}')
-    for _ in range(12): call(h, 'ChangeVolume', -0.1)
-    check(p(h, 'MenuVolume') == 0.0, 'Volume stops at 0%')
-    call(h, 'ChangeVolume', 1.0)
-    check(not any(n in [x.get_name() for x in B.list_graphs(HUD)] for n in ('IsWindowed', 'ToggleWindowMode')), 'Settings hold the volume only')
+    vols = lambda: [round(v, 4) for v in p(h, 'MenuVolumes')]
+    check(vols() == [1.0] * 4, f'Four volumes (전체, 음악, 효과음, 환경음) start at 100%: {vols()}')
+    call(h, 'ChangeVolumeOf', 2, 0.1)
+    check(vols() == [1.0] * 4, 'Volume stops at 100%')
+    for _ in range(3): call(h, 'ChangeVolumeOf', 1, -0.1)
+    check(vols() == [1.0, 0.7, 1.0, 1.0], f'Three steps down on music only: {vols()}')
+    for _ in range(12): call(h, 'ChangeVolumeOf', 3, -0.1)
+    check(vols() == [1.0, 0.7, 1.0, 0.0], f'Ambience stops at 0%: {vols()}')
+    # (read_graph_dsl fails in the Korean editor UI, and categories are translated: match node name endings)
+    kinds = [B._get_node_info(n).type_id for n in B.find_nodes(B.get_graph(HUD, 'ApplyVolumes'))]
+    check(sum(k.endswith('|SetSubmixOutputVolume(lineargain)') for k in kinds) == 4 and sum(k.endswith('|SetSoundMixClassOverride') for k in kinds) == 2, f'Volumes drive four submixes and the overall sound mix: {kinds}')
+    audio = '/Game/Bumpit/Audio/'
+    sub = lambda w: u.load_asset(audio + w).get_editor_property('sound_submix_object').get_name()
+    check((sub('Music/S_BGM_SafeRoom'), sub('Workshop/S_51_Workshop'), sub('Workshop/S_09_Roll'), sub('Workshop/S_40_Buy'), sub('BumperHit1')) ==
+          ('SMX_Music', 'SMX_Ambience', 'SMX_EffectsLoop', 'SMX_Effects', 'SMX_Effects'), 'Music, room tone, foley loops and effects reach their submixes')
+    for k in (3,):  # music stays at 70% for the screenshot
+        for _ in range(10): call(h, 'ChangeVolumeOf', k, 0.1)
+    check(not any(n in [x.get_name() for x in B.list_graphs(HUD)] for n in ('IsWindowed', 'ToggleWindowMode')), 'Settings hold volumes only (no window mode)')
     call(h, 'TestMenuPage', 1)
     for _ in range(4): yield
     u.SystemLibrary.execute_console_command(world, 'Shot showui', pc)  # settings page
