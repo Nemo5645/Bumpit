@@ -283,3 +283,10 @@ $testFile = (Resolve-Path './Bumpit/Tests/weighted_shop_playtest.py').Path
 
 대쉬·복사·회전 발판과 매 라운드 랜덤 3개 중 무료 1개 선택을 추가했다. 장애물은 상점에서 크레딧으로 구매하지 않는다. 상세 규칙과 구현 위치는 [ACTION_TILES_HANDOFF.md](ACTION_TILES_HANDOFF.md)를 참고한다.
 
+
+## 2026-12-07 정산 중 스페이스로 넘기면 화면 흔들림 끄기
+
+점수판 정산(BP_BumpitShow 탤리)이 진행 중일 때 스페이스로 다음 단계(NextStage)로 넘어가면, 남은 정산의 마일스톤 카메라 흔들림이 게임 화면에서 계속 나던 문제를 고쳤다.
+
+- `BP_BumpitShow.TallyShake`: HUD의 `Phase >= 2`(결과/연출)일 때만 카메라를 흔든다. 플레이어 컨트롤러 → GetHUD → BP_BumpitHUD 캐스트 → Phase 비교 → 기존 분기로 이어진다. 정산 숫자와 소리 연출은 그대로다.
+- `BP_BumpitHUD.NextStage`: `Phase = 0` 직후 `StopAllCameraShakes(Immediately=true)`로 이미 시작된 흔들림도 바로 끈다.
