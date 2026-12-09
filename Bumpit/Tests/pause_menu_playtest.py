@@ -71,12 +71,21 @@ def exercise(h):
     call(r := p(h, 'Rules'), 'TestSetRound', 3)
     call(h, 'OpenMenu')
     call(h, 'RestartFromMenu')
+    check(not p(h, 'MenuOpen') and not u.GameplayStatics.is_game_paused(world), 'Restart closes the menu and unpauses')
+    check(call(r, 'IsGameOver') and p(h, 'Phase') == 3 and p(r, 'BlackoutSeconds') >= 0.0 and not p(r, 'Tilted'), 'Restart starts the game-over ending')
+    for _ in range(600):
+        yield
+        if p(h, 'Phase') == 2: break
+    check(p(h, 'Phase') == 2 and p(r, 'BlackoutSeconds') > p(r, 'BlackoutFade'), f'The screen goes black and waits for SPACE (blackout {p(r, "BlackoutSeconds"):.1f}s)')
+    u.SystemLibrary.execute_console_command(world, 'Shot showui', pc)  # GAME OVER / 다시 [SPACE]
+    for _ in range(8): yield
+    call(h, 'NextStage')  # what SPACE does on the result
     for _ in range(120):
         yield
         w = editor.get_game_world(); c = u.GameplayStatics.get_player_controller(w, 0) if w else None
         n = c.get_hud() if c else None
         if n and n != h and n.get_class().get_name() == 'BP_BumpitHUD_C' and p(n, 'Rules'):
-            check(p(p(n, 'Rules'), 'CurrentRound') == 1 and not u.GameplayStatics.is_game_paused(w) and not p(n, 'MenuOpen'), 'Restart starts a new game at stage 1, unpaused')
+            check(p(p(n, 'Rules'), 'CurrentRound') == 1 and not u.GameplayStatics.is_game_paused(w) and not p(n, 'MenuOpen'), 'SPACE after GAME OVER starts a new game at stage 1')
             return
     raise AssertionError('Restart did not reload the game')
 

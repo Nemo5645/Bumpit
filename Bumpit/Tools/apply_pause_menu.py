@@ -2,7 +2,7 @@
 UnrealEditor-Cmd.exe Bumpit.uproject -run=pythonscript -script=<this file> -unattended -nullrhi -culture=en
 
   - ESC opens a menu over the game and pauses it (Game|SetGamePaused; the HUD keeps ticking so the menu works):
-    계속하기 (close), 재시작 (BP_RoundRules.RestartGame: reloads the level), 설정.
+    계속하기 (close), 재시작 (the game-over ending, then SPACE starts a new game), 설정.
   - 설정: four volumes in 10% steps (HUD MenuVolumes, applied by ApplyVolumes, also at the start of each game):
       전체   SM_MenuVolume overrides the Master sound class and the cell door's own class (not under Master)
       음악   submix SMX_Music        (S_BGM_SafeRoom)
@@ -22,7 +22,7 @@ source = (Path(__file__).parent / 'apply_gimmicks.py').read_text(encoding='utf-8
 exec(compile(source.split('with toolset_registry.tool_raising_exceptions():')[0], '<gimmick helpers>', 'exec'), helper)
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from blueprint_graph import Graph, B, put
+from blueprint_graph import Graph, B, put, RULES
 
 ROOT = '/Game/Bumpit/Blueprints/'
 HUD = u.load_asset(ROOT + 'BP_BumpitHUD')
@@ -110,10 +110,18 @@ with helper['toolset_registry'].tool_raising_exceptions():
   (Game|SetGamePaused :bPaused false)
   (Class|PlayerController|SetShowMouseCursor :self (HUD|GetOwningPlayerController) :bShowMouseCursor (|GetMenuCursorWas)))''')
     B.compile_blueprint(HUD)
-    # the DSL can't tell BP_RoundRules.RestartGame from GameMode's: build it with nodes
+    # 재시작 plays the game-over ending the failed last stage plays (BP_RoundRules.TickFailShow's end): State 2, the
+    # view shakes, the screen fades to black with "GAME OVER" (DrawTiltOverlay), then Phase 2 and "다시 [SPACE]"
+    # restarts through NextStage -> IsGameOver -> RestartGame. Built with nodes: the DSL names Rules' State getter oddly.
     g = Graph(HUD, 'RestartFromMenu', clear=True)
     g.action(ROOT + 'BP_BumpitHUD.BP_BumpitHUD_C:CloseMenu')
-    g.exec(g.rulecall('RestartGame'))
+    for name, value in (('FailShowSeconds', -1.0), ('ClearShowSeconds', -1.0), ('CoinSeconds', -1.0), ('Tilted', False), ('State', 2)):
+        g.set(name, value, RULES)
+    g.set('StallKicks', g.get('MaxTilts', RULES), RULES)
+    g.action(ROOT + 'BP_TiltView.BP_TiltView_C:Shake', self=g.get('View', RULES))
+    g.action('/Script/Engine.GameplayStatics:PlaySound2D', Sound=AUDIO + '/Workshop/S_38_GameOver.S_38_GameOver', VolumeMultiplier=0.85)
+    g.set('Phase', 3)
+    g.set('BlackoutSeconds', 0.0, RULES)
     overrides = '\n'.join(f'''  (Audio|SetSoundMixClassOverride :InSoundMixModifier "{MIX}" :InSoundClass "{c}" :Volume (Utilities|Array|Get(acopy) (|GetMenuVolumes) 0) :Pitch 1.0 :FadeInTime 0.0 :bApplyToChildren true)'''
                           for c in CLASSES)
     submixes = '\n'.join(f'''  (Audio|SetSubmixOutputVolume(lineargain) :self "{MIXDIR}/{name}.{name}" :InOutputVolume (Utilities|Array|Get(acopy) (|GetMenuVolumes) {k}))'''
