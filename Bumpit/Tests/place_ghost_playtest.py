@@ -56,7 +56,7 @@ def exercise(h):
     check(p(h, 'Phase') == 1, 'Launched')
     for _ in range(3): yield
     check(len(p(h, 'FreshCells')) == 0 and p(h, 'GhostType') == 0, 'Launch locks fresh pieces and hides the ghost')
-    call(h, 'Settle', list(p(r, 'Multipliers')).index(10)); call(h, 'NextStage')
+    call(h, 'Settle', list(p(r, 'Multipliers')).index(20)); call(h, 'NextStage')
     check(p(h, 'Phase') == 0, 'Next round')
     call(h, 'EditCell', c2, False)
     check(p(h, 'CellTypes')[c2] == kind + 1 and p(h, 'Stock')[kind] == 0, 'Earlier piece cannot be taken back')

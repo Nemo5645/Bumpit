@@ -86,7 +86,7 @@ def exercise(h):
  call(h,'RebuildObstacleInventory')
  check(p(h,'InventorySelected')==-1 and p(h,'InventoryPage')==0,'Empty inventory clears selection and page')
  # Start and settle actual round; next round must offer exactly one free selection again.
- call(h,'StartRound');call(h,'Settle',list(p(r,'Multipliers')).index(10));call(h,'NextStage')
+ call(h,'StartRound');call(h,'Settle',list(p(r,'Multipliers')).index(20));call(h,'NextStage')
  call(h,'EnsureObstacleOffers')
  check(p(r,'BallsUsed')==1 and call(h,'ObstacleModalOpen'),'Next round reopens free choice')
  check(len(set(p(h,'ObstacleOffers')))==3,'Next round retains distinct three offers')
@@ -96,7 +96,7 @@ def exercise(h):
   click_card(row)
   check(not p(r,'ChoicePending') and p(h,'Selected')==expected and sum(p(h,'Stock'))==previous+1,f'Card {row+1} through PointerInput grants the displayed piece')
   if row==1:
-   call(h,'StartRound');call(h,'Settle',list(p(r,'Multipliers')).index(10));call(h,'NextStage');call(h,'EnsureObstacleOffers')
+   call(h,'StartRound');call(h,'Settle',list(p(r,'Multipliers')).index(20));call(h,'NextStage');call(h,'EnsureObstacleOffers')
  yield
 def finish(ok,msg):
  global done

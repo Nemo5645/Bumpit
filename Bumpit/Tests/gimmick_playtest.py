@@ -27,7 +27,7 @@ def exercise(h):
     check(all(part.get_instance_count()==48 and all(hidden(part,c) for c in range(48)) for part in parts.values()),'Every gimmick bumper has a hidden instance per cell')
     for _ in range(4):call(h,'Purchase',0)
     check(p(r,'MaxBalls')==4,'Four balls bought for four gimmick rounds')
-    lane=list(p(r,'Multipliers')).index(10)
+    lane=list(p(r,'Multipliers')).index(20)
     for k,(name,cell) in enumerate(GIMMICKS):
         card=3+k
         check(p(r,'ChoicePending'),f'Round {k+1} offers a free pick')
@@ -72,14 +72,14 @@ def exercise(h):
     check(p(r,'ActiveBallType')==5 and ball.get_material(0).get_name()=='MI_Ball_Rubber' and p(t,'WeightSpeedScale')==1,'Rubber ball is next: its colour, normal weight')
     call(h,'Purchase',6)
     check(list(p(r,'BallQueue'))==[5,6] and p(h,'Credits')==credits-9,'Rubber and lucky balls queue in purchase order at 4 + 5')
-    lane=list(p(r,'Multipliers')).index(10)  # a new stage shuffles the goal multipliers
+    lane=list(p(r,'Multipliers')).index(20)  # a new stage shuffles the goal multipliers
     choose(h,0);call(h,'StartRound')
     check(p(r,'ActiveBallType')==5 and p(h,'Phase')==1,'Rubber ball launches')
-    check(call(r,'LaneMultiplier',lane)==10,'Rubber ball keeps the goal multiplier')
+    check(call(r,'LaneMultiplier',lane)==20,'Rubber ball keeps the goal multiplier')
     call(h,'Settle',lane);call(h,'NextStage')
     choose(h,0);call(h,'StartRound')
     check(p(r,'ActiveBallType')==6 and ball.get_material(0).get_name()=='MI_Ball_Lucky','Lucky ball launches with its colour')
-    check(call(r,'LaneMultiplier',lane)==20 and call(r,'ScoreBall',0,lane)==2000,'Lucky ball doubles the goal multiplier')
+    check(call(r,'LaneMultiplier',lane)==40 and call(r,'ScoreBall',0,lane)==2000,'Lucky ball doubles the goal multiplier')
     before=p(h,'TotalPoints');call(h,'Settle',lane)
     check(p(h,'TotalPoints')-before==2000,'Lucky ball scores double in the real settlement')
     check(p(t,'RubberBounce')==.95,'Rubber ball wall bounce is set')

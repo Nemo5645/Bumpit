@@ -59,7 +59,7 @@ def exercise(h):
  queue=list(p(r,'BallQueue'));credits=p(h,'Credits');cost=p(r,'RerollCost')
  call(h,'CycleBall');call(h,'RerollShop')
  check(list(p(r,'BallQueue'))==queue and p(h,'Credits')==credits and p(r,'RerollCost')==cost,'Flight blocks switching and paid rerolls')
- lane=list(p(r,'Multipliers')).index(10)
+ lane=list(p(r,'Multipliers')).index(20)
  call(h,'Settle',lane);call(h,'NextStage')
  setp(h,'Station',1);setp(h,'Blending',False)
  call(h,'CycleBall')

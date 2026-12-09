@@ -68,7 +68,7 @@ def exercise(h,world):
         ball.set_world_location(u.MathLibrary.transform_location(xf,u.Vector(0,-120,25)),False,True)
         ball.set_physics_linear_velocity(u.Vector())
         yield from wait(.31)
-    lane=list(prop(rules,'Multipliers')).index(10)
+    lane=list(prop(rules,'Multipliers')).index(20)
     call(h,'Settle',lane)
     yield from wait(.9)
     output=project/'AudioPreviews'

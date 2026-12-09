@@ -98,7 +98,7 @@ def exercise(h):
  move(ball,u.Vector(-900,0,13));call(t,'CheckBall')
  used=p(r,'BallsUsed');call(h,'Settle',-2)
  check(p(r,'BallsUsed')==used and p(h,'Phase')==1,'Settlement waits for every copy')
- goal=list(p(r,'Multipliers')).index(10)
+ goal=list(p(r,'Multipliers')).index(20)
  goal_y=call(t,'GoalLabelLocal',goal).y
  goal_positions=[u.Vector(x,goal_y,13) for x in range(-300,-801,-10) if call(t,'BallStatus',u.Vector(x,goal_y,13))==goal]
  goalpos=goal_positions[len(goal_positions)//2]

@@ -49,7 +49,7 @@ def exercise(h):
             check(abs(speed/normalspeed-speedratio)<.02,f'Type {typ} has the intended launch speed')
         stock=offers(r);credits=p(h,'Credits');call(h,'RerollShop');call(h,'PurchaseOffer',4)
         check(offers(r)==stock and p(h,'Credits')==credits,'Purchase and reroll are blocked after launch')
-        call(h,'Settle',list(p(r,'Multipliers')).index(10))
+        call(h,'Settle',list(p(r,'Multipliers')).index(20))
         if i<2:call(h,'NextStage')
     call(r,'TickClearShow',10.0);call(r,'TickCoins',10.0)
     check(all(0<=v<=6 for v in offers(r)) and p(r,'MaxBalls')==0,'Next stage refills every slot and resets purchase count')
