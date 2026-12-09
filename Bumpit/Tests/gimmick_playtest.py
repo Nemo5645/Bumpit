@@ -21,7 +21,7 @@ def wait(seconds):
     while time.monotonic()<until:yield
 
 def exercise(h):
-    r=p(h,'Rules');t=p(h,'Table');ball=p(t,'Ball')
+    r=p(h,'Rules');t=p(h,'Table');ball=p(t,'Ball');call(h,'TestNoRoundBumpers')
     parts={name:p(t,name) for name,_ in GIMMICKS}
     check(len(p(h,'Stock'))==10 and list(p(h,'ObstacleNames'))[3:7]==['폭발 범퍼','자석 범퍼','황금 범퍼','워프 범퍼'],'Seven obstacle cards: main three, then four gimmick bumpers')
     check(all(part.get_instance_count()==48 and all(hidden(part,c) for c in range(48)) for part in parts.values()),'Every gimmick bumper has a hidden instance per cell')
@@ -34,7 +34,7 @@ def exercise(h):
         choose(h,card)
         check(p(h,'Stock')[card]==1 and p(h,'Selected')==card,f'Card {card} is a free pick')
         call(h,'EditCell',cell,False)
-        check(p(h,'CellTypes')[cell]==card+1 and p(h,'Stock')[card]==0,f'Card {card} places obstacle type {card+1}')
+        check(p(h,'CellTypes')[cell]==card+1 and p(h,'Stock')[card]==0,f'Card {card} places obstacle type {card+1}: cell={p(h,"CellTypes")[cell]} stock={list(p(h,"Stock"))} sel={p(h,"Selected")} phase={p(h,"Phase")} msg={p(h,"Message")} locked={call(r,"IsCellLocked",cell)}')
         check(not hidden(parts[name],cell) and all(hidden(o,cell) for n,o in parts.items() if n!=name),f'{name} appears in its cell')
         if name=='MagnetBumpers':
             check(list(p(t,'MagnetCells'))==[21],'The magnet cell is tracked for the pull')
@@ -58,7 +58,7 @@ def exercise(h):
             check(abs(local.x-300)<1 and abs(local.y)<=220.5,'Warp bumper moves the ball near the top of the table')
         call(h,'Settle',lane)
         if k<3:call(h,'NextStage')
-    check(p(r,'State')==1 and p(r,'RemovalTickets')==2,'Four gimmick rounds clear the stage')
+    check(p(r,'State')==1,'Four gimmick rounds clear the stage')  # no free removal tickets since apply_coin_removal.py
     call(r,'TickClearShow',10.0);call(r,'TickCoins',10.0)
     check(list(p(h,'CellTypes'))[20:24]==[4,5,6,7],'Gimmick bumpers stay on the board into the next stage')
     call(h,'EditCell',21,True)

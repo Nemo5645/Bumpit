@@ -22,7 +22,7 @@ source=source.replace('ball_progression.json','action_tiles.json').replace('All 
 exec(compile(source,__file__,'exec'))
 def setp(o,n,v):call(o,'TestSet_'+n,v)
 def exercise(h):
- r=p(h,'Rules');t=p(h,'Table');ball=p(t,'Ball')
+ r=p(h,'Rules');t=p(h,'Table');ball=p(t,'Ball');call(h,'TestNoRoundBumpers')
  check(len(p(h,'Stock'))==10 and len(p(h,'ObstacleNames'))==10,'Ten obstacle kinds in inventory')
  call(h,'EnsureObstacleOffers');offers=list(p(h,'ObstacleOffers'))
  check(len(offers)==len(set(offers))==3 and all(0<=v<10 for v in offers),f'Three distinct valid offers: {offers}; pool={list(p(h,"OfferPool"))}; pending={p(r,"ChoicePending")}; stage={p(h,"OfferStage")}; round={p(h,"OfferRound")}')
@@ -32,7 +32,7 @@ def exercise(h):
  for _ in range(50):
   setp(h,'OfferStage',-1);call(h,'EnsureObstacleOffers');o=list(p(h,'ObstacleOffers'))
   check(len(set(o))==3,'Random roll has no duplicates');seen.update(o)
- check(seen==set(range(10)),'All ten obstacles can appear')
+ check(seen==set(range(1,10)),'All nine offerable obstacles appear (the round bumper is never offered)')
  for _ in range(3):call(h,'Purchase',0)
  call(h,'TestActionOffers')
  call(h,'Visit',1)
@@ -50,7 +50,7 @@ def exercise(h):
  call(h,'TestStock')
  for typ,cell in [(7,20),(8,21),(9,22),(8,23)]:
   setp(h,'Selected',typ);call(h,'EditCell',cell,False)
- check(list(p(t,'ActionTypes'))[20:24]==[8,9,10,9],'New tiles place in regular cells')
+ check(list(p(t,'ActionTypes'))[20:24]==[8,9,10,9],f'New tiles place in regular cells: action={list(p(t,"ActionTypes"))[20:24]} cells={list(p(h,"CellTypes"))[20:24]} stock={list(p(h,"Stock"))} msg={p(h,"Message")}')
  for _ in range(15):yield
  u.SystemLibrary.execute_console_command(world,'Shot showui',pc)
  for _ in range(3):yield
