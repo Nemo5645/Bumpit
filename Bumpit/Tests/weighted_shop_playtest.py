@@ -33,6 +33,8 @@ def exercise(h):
         check(offers(r)[:slot+1]==[-1]*(slot+1),'Reroll never refills previously purchased slots')
         check(list(p(r,'BallQueue'))==queue,'Reroll preserves purchase order and types')
     check(list(p(r,'BallQueue'))==[0,3,4],'Normal, heavy and light balls queue in purchase order')
+    check(p(h,'Credits')==4,'Three balls cost 3 + 4 + 4 of the 15 starting credits')
+    call(h,'TestCredits',1)  # below every ball price (3-5)
     remaining=offers(r);call(h,'PurchaseOffer',3)
     check(p(h,'Credits')==1 and offers(r)==remaining,'Insufficient credits leave the offer intact')
     call(h,'PurchaseOffer',-1);call(h,'PurchaseOffer',5)
@@ -41,7 +43,7 @@ def exercise(h):
     for i,typ in enumerate([0,3,4]):
         choose(h,0);call(h,'StartRound')
         check(p(r,'ActiveBallType')==typ and p(h,'Phase')==1,'Queued weight variant launches')
-        mass=ball.get_mass();speed=ball.get_physics_linear_velocity().length()
+        mass=ball.get_mass();speed=p(t,'ExitSpeedNow')  # apply_launch_power.py: exit speed x WeightSpeedScale
         if i==0:normalmass=mass;normalspeed=speed
         else:
             ratio=2.0 if typ==3 else .5;speedratio=.85 if typ==3 else 1.15

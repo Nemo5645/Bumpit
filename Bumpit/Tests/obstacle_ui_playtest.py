@@ -1,4 +1,5 @@
-"""Live PIE checks; no editor shutdown, no saved fixture functions."""
+"""Live PIE checks; no saved fixture functions. Run from an open editor it leaves the editor open; launched with
+-ExecutePythonScript=<this file> -unattended it quits after writing Saved/Tests/obstacle_ui_test.json."""
 import sys,json,time,traceback
 from pathlib import Path
 import unreal as u
@@ -73,8 +74,11 @@ def exercise(h):
  check(p(h,'InventoryPage')==0,'Previous page works')
  u.SystemLibrary.execute_console_command(world,'Shot showui',pc)
  for _ in range(8):yield
+ placed=p(h,'CellTypes')[0]
  call(h,'EditCell',0,False);call(h,'RebuildObstacleInventory')
- check(len(p(h,'InventoryPieces'))==20,'Occupied cell does not consume inventory')
+ check(len(p(h,'InventoryPieces'))==21 and p(h,'CellTypes')[0]==0,"Clicking this round's piece takes it back (apply_place_ghost.py)")
+ call(h,'EditCell',0,False);call(h,'RebuildObstacleInventory')
+ check(len(p(h,'InventoryPieces'))==20 and p(h,'CellTypes')[0]==placed,'Placing it again consumes the slot again')
  check(call(h,'HandleObstacleUI',1160.,590.,True),'Empty panel space consumes clicks')
  setp(h,'Phase',1);old=p(h,'Selected')
  call(h,'HandleObstacleUI',1016.,365.,True)
@@ -111,7 +115,7 @@ def cleanup(dt):
  u.unregister_slate_post_tick_callback(cleanup_handle)
  for name in fixtures:B.remove_function_graph(HUD,name)
  B.compile_blueprint(HUD,warnings_as_errors=True)
- u.EditorAssetLibrary.save_loaded_asset(HUD)
+ if '-unattended' in u.SystemLibrary.get_command_line().lower():u.SystemLibrary.quit_editor()
 def tick(dt):
  global scenario
  if done:return
@@ -119,12 +123,13 @@ def tick(dt):
   world=editor.get_game_world()
   if world:
    pc=u.GameplayStatics.get_player_controller(world,0);hud=pc.get_hud() if pc else None
-   if hud and p(hud,'Rules'):
+   if hud and hud.get_class().get_name()=='BP_BumpitHUD_C' and p(hud,'Rules'):
     if scenario is None:scenario=exercise(hud)
     try:next(scenario)
     except StopIteration:finish(True,'All obstacle UI checks passed')
     return
   if time.monotonic()>deadline:raise TimeoutError('PIE startup timed out')
  except Exception:finish(False,traceback.format_exc())
+level.load_level('/Game/Bumpit/Maps/BumpitCell')  # the editor's start map is the intro, whose HUD has no Rules
 handle=u.register_slate_post_tick_callback(tick)
 level.editor_request_begin_play()
