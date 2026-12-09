@@ -1,7 +1,7 @@
 """Live PIE checks for apply_lane_deal.py: the deal comes every third stage, opens on the table, blocks placement,
-picks goal pockets by mouse ray and changes the goal set for good.
+applies the picked card to two random goal pockets and changes the goal set for good.
 Launch the editor with -ExecutePythonScript=<this file> -unattended. Writes Saved/Tests/lane_deal_test.json and quits.
-The real mouse click (ClickedHudPoint) and the door aim are not simulated: OpenLaneDeal / PickLaneDeal / ReplaceLane
+The real mouse click (ClickedHudPoint) and the door aim are not simulated: OpenLaneDeal / PickLaneDeal
 are called the way TickDoor and TickLaneDeal call them.
 """
 import json, sys, time, traceback
@@ -26,11 +26,6 @@ def check(c, m):
     assert c, m
     checks.append(m)
 
-def pocket_ray(t, x, lane):
-    xf = t.get_actor_transform()
-    origin = xf.transform_location(u.Vector(x, -253.448873 + 69.102253 * lane, 300.0))
-    return origin, u.MathLibrary.transform_direction(xf, u.Vector(0, 0, -1))
-
 def exercise(h):
     r, t = p(h, 'Rules'), p(h, 'Table')
     for _ in range(3): call(h, 'Purchase', 0)
@@ -53,35 +48,29 @@ def exercise(h):
     u.SystemLibrary.execute_console_command(world, 'Shot showui', pc)  # Saved/Screenshots: the three deal cards
     for _ in range(8): yield
 
-    goods, bads = list(p(r, 'LaneDealGoods')), list(p(r, 'LaneDealBads'))
-    call(h, 'PickLaneDeal', 1)
-    good, bad = p(h, 'LaneDealGood'), p(h, 'LaneDealBad')
-    check(p(h, 'LaneDealStep') == 2 and (good, bad) == (goods[offers[1]], bads[offers[1]]), f'Second card picks deal {offers[1]}: x{good/2:g} + x{bad/2:g}')
-    check(good > bad, 'Each deal pairs a better and a worse multiplier')
-    for _ in range(4): yield
-    u.SystemLibrary.execute_console_command(world, 'Shot showui', pc)  # the 1/2 prompt
-    for _ in range(8): yield
-
     cells = list(p(h, 'CellTypes')); stock = list(p(h, 'Stock'))
     call(h, 'EditCell', 30, False)
-    check(list(p(h, 'CellTypes')) == cells and list(p(h, 'Stock')) == stock, 'Placement is ignored while the deal is open')
+    check(list(p(h, 'CellTypes')) == cells and list(p(h, 'Stock')) == stock, 'Placement is ignored while the deal cards are open')
 
-    for lane in (0, 4, 8):
-        o, d = pocket_ray(t, -315.0, lane)
-        check(call(t, 'PickLane', o, d) == lane, f'Mouse ray over pocket {lane} picks it')
-    o, d = pocket_ray(t, 0.0, 4)
-    check(call(t, 'PickLane', o, d) == -1, 'A ray onto the board is not a pocket')
-
-    before = list(p(r, 'Multipliers'))
-    call(r, 'ReplaceLane', 2, good)
-    after = list(p(r, 'Multipliers'))
-    check(after[2] == good and after[:2] + after[3:] == before[:2] + before[3:], f'Only pocket 2 changes: {before} -> {after}')
-    check(sorted(p(r, 'LaneSet')) == sorted(after), 'The goal set follows the pockets')
-    label = str(p(p(r, 'LaneLabels')[2], 'text'))
-    check(label == call(r, 'LaneText', good), f'Pocket label shows the new multiplier: {label}')
-    call(r, 'ReplaceLane', 5, bad)
-    call(h, 'EndLaneDeal', '골 배율 변경 완료')
-    check(p(h, 'LaneDealStep') == 0 and not p(r, 'LaneDealPending'), 'Finishing the deal clears it')
+    goods, bads = list(p(r, 'LaneDealGoods')), list(p(r, 'LaneDealBads'))
+    for attempt in range(6):  # the pockets are random: repeat to see different picks
+        before = list(p(r, 'Multipliers'))
+        if attempt:
+            call(r, 'TestSetRound', 4); call(r, 'CheckLaneDeal'); call(h, 'OpenLaneDeal'); offers = list(p(h, 'LaneDealOffers'))
+        call(h, 'PickLaneDeal', 1)
+        good, bad = p(h, 'LaneDealGood'), p(h, 'LaneDealBad')
+        after = list(p(r, 'Multipliers'))
+        lane_good = p(h, 'LaneDealLane')
+        others = [i for i in range(9) if i != lane_good and before[i] != after[i]]
+        check((good, bad) == (goods[offers[1]], bads[offers[1]]) and good > bad, f'Second card is deal {offers[1]}: x{good/2:g} + x{bad/2:g}')
+        # the bad pocket is another one; it shows as unchanged when it already held the bad value
+        check(after[lane_good] == good and len(others) <= 1 and all(after[i] == bad for i in others), f'Picking applies it at once to two pockets: {before} -> {after}')
+        check(sorted(p(r, 'LaneSet')) == sorted(after), 'The goal set follows the pockets')
+        check(all(str(p(p(r, 'LaneLabels')[i], 'text')) == call(r, 'LaneText', after[i]) for i in range(9)), 'Pocket labels show the new multipliers')
+        check(p(h, 'LaneDealStep') == 0 and not p(r, 'LaneDealPending'), 'The deal is done after one pick')
+    for _ in range(4): yield
+    u.SystemLibrary.execute_console_command(world, 'Shot showui', pc)  # the changed pocket labels
+    for _ in range(8): yield
     check(call(h, 'ObstacleModalOpen'), 'The obstacle card modal comes back')
     check(call(h, 'ArrowVisible'), 'The shop arrow comes back')
 

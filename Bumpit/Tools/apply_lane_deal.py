@@ -8,9 +8,9 @@ UnrealEditor-Cmd.exe Bumpit.uproject -run=pythonscript -script=<this file> -unat
     the observation slot (BP_CellDoor.TickDoor -> BP_BumpitHUD.OpenLaneDeal); the HUD moves to the table.
   - On the table three of the four deals (LaneDealGoods / LaneDealBads, in halves like LaneSet) are offered, each a
     good and a bad multiplier: x10 + x0, x5 + x0, x5 + x0.5, x2 + x0.5. Or skip.
-  - A chosen deal is placed by clicking goal pockets on the table: first the good one, then the bad one. The clicked
-    pocket gets the new value and LaneSet is copied from the pockets (BP_RoundRules.ReplaceLane), so it stays for the rest of
-    the game; the pockets still shuffle every stage.
+  - Picking a card applies it at once: the good multiplier goes to a random goal pocket and the bad one to a different
+    random pocket (BP_BumpitHUD.PickLaneDeal). The pocket gets the new value and LaneSet is copied from the pockets
+    (BP_RoundRules.ReplaceLane), so it stays for the rest of the game; the pockets still shuffle every stage.
   - While a deal is open (HUD LaneDealStep > 0) obstacle placement is ignored, the obstacle card modal stays shut and the
     table's shop arrow (under the deal panel) is hidden.
 """
@@ -53,7 +53,7 @@ with helper['toolset_registry'].tool_raising_exceptions():
     fresh = 'LaneDealStep' not in [str(v) for v in B.list_variables(HUD)]
     addvars(RULES, [('LaneDealPending', 'bool', None), ('LaneDealGoods', 'int', CT.ARRAY), ('LaneDealBads', 'int', CT.ARRAY)], 'Lane Deal')
     addvars(HUD, [('LaneDealStep', 'int', None), ('LaneDealOffers', 'int', CT.ARRAY), ('LaneDealGood', 'int', None),
-                  ('LaneDealBad', 'int', None), ('LaneDealAimed', 'bool', None)], 'Lane Deal')
+                  ('LaneDealBad', 'int', None), ('LaneDealAimed', 'bool', None), ('LaneDealLane', 'int', None)], 'Lane Deal')
     for bp in (RULES, HUD):
         B.compile_blueprint(bp)
     rules_cdo = B.get_default_object(RULES)
@@ -85,26 +85,6 @@ with helper['toolset_registry'].tool_raising_exceptions():
     insert_call(RULES, 'AdvanceRound', lambda i: i.type_id == '|ShuffleLanes', 'CheckLaneDeal')
     B.compile_blueprint(RULES, warnings_as_errors=True)
 
-    # ---- table: which goal pocket a mouse ray points at (-1 for none)
-    edges = [-218.897747 + 69.102253 * i for i in range(8)]  # BallStatus' lane borders
-    lane_of = '8'
-    for i in reversed(range(8)):
-        lane_of = f'(select (< y {edges[i]:.6f}) {i} {lane_of})'
-    returning(TABLE, 'PickLane', [('Origin', 'vector'), ('Direction', 'vector')], 'int', f'''
-  (bind o (Math|Transform|InverseTransformLocation (Transformation|GetActorTransform) Origin))
-  (bind d (Math|Transform|InverseTransformDirection (Transformation|GetActorTransform) Direction))
-  (if (> (.z d) -0.001)
-    (return -1)
-    (else
-      (bind t (/ (- 4.0 (.z o)) (.z d)))
-      (bind x (+ (.x o) (* t (.x d))))
-      (bind y (+ (.y o) (* t (.y d))))
-      (if (and (and (>= x -350.0) (<= x -270.0)) (and (>= y -288.0) (< y 334.0)))
-        (return {lane_of})
-        (else
-          (return -1))))))''')
-    B.compile_blueprint(TABLE, warnings_as_errors=True)
-
     # ---- HUD
     returning(HUD, 'LaneDealReady', [], 'bool', '''
   (return (and (and (|GetLaneDealPending :self (|GetRules)) (== (|GetLaneDealStep) 0)) (== (|GetPhase) 0))))''')
@@ -128,8 +108,12 @@ with helper['toolset_registry'].tool_raising_exceptions():
   (bind k (Utilities|Array|Get(acopy) (|GetLaneDealOffers) Row))
   (|SetLaneDealGood (Utilities|Array|Get(acopy) (|GetLaneDealGoods :self (|GetRules)) k))
   (|SetLaneDealBad (Utilities|Array|Get(acopy) (|GetLaneDealBads :self (|GetRules)) k))
-  (|SetLaneDealStep 2)
-  (|SetMessage "좋은 배율로 바꿀 골 칸을 클릭하세요 (1/2)"))''')
+  ; two different random pockets: the good value, then the bad one (the first pocket is kept in a variable, a
+  ; random node would roll again at each use)
+  (|SetLaneDealLane (Math|Random|RandomIntegerInRange :Min 0 :Max 8))
+  (|ReplaceLane :self (|GetRules) :Lane (|GetLaneDealLane) :Value (|GetLaneDealGood))
+  (|ReplaceLane :self (|GetRules) :Lane (Math|Integer|%(Integer) (+ (|GetLaneDealLane) (Math|Random|RandomIntegerInRange :Min 1 :Max 8)) 9) :Value (|GetLaneDealBad))
+  (|EndLaneDeal :Text "골 배율 변경 완료 · 바닥 골 칸을 확인하세요"))''')
     B.compile_blueprint(HUD)
     rows = [200, 320, 440]
     fn(HUD, 'TickLaneDeal', [], f'''
@@ -145,17 +129,7 @@ with helper['toolset_registry'].tool_raising_exceptions():
             (elif (|InsideRect :PointX x :PointY y :X 40 :Y {rows[2]} :W 310 :H 108)
               (|PickLaneDeal :Row 2)
               (elif (|InsideRect :PointX x :PointY y :X 40 :Y 560 :W 310 :H 44)
-                (|EndLaneDeal :Text "거래를 넘겼습니다"))))))
-      (elif hit
-        (bind (loc dir ok) (Game|Player|ConvertMouseLocationToWorldSpace (HUD|GetOwningPlayerController)))
-        (bind lane (|PickLane :self (|GetTable) :Origin loc :Direction dir))
-        (if (>= lane 0)
-          (|ReplaceLane :self (|GetRules) :Lane lane :Value (select (== (|GetLaneDealStep) 2) (|GetLaneDealGood) (|GetLaneDealBad)))
-          (if (== (|GetLaneDealStep) 2)
-            (|SetLaneDealStep 3)
-            (|SetMessage "나쁜 배율로 바꿀 골 칸을 클릭하세요 (2/2)")
-            (else
-              (|EndLaneDeal :Text "골 배율 변경 완료"))))))))''')
+                (|EndLaneDeal :Text "거래를 넘겼습니다")))))))))''')
     card = lambda row, y: f'''
     (bind k{row} (Utilities|Array|Get(acopy) (|GetLaneDealOffers) {row}))
     (|Panel :X 40 :Y {y} :W 310 :H 108 :Tint {CARD})
@@ -176,16 +150,10 @@ with helper['toolset_registry'].tool_raising_exceptions():
     {card(2, rows[2])}
     (|Panel :X 40 :Y 560 :W 310 :H 44 :Tint {CARD})
     (|LabelCentered :Caption "건너뛰기" :CenterX 195 :Y 570 :Size 0.95 :Tint {TAN})
-    (elif (> step 1)
-      (|Panel :X 30 :Y 150 :W 330 :H 112 :Tint {DARK})
-      (|Label :Caption (select (== step 2) "좋은 배율 놓기 (1/2)" "나쁜 배율 놓기 (2/2)") :X 44 :Y 162 :Size 0.95 :Tint {ORANGE})
-      (bind shown (|LaneText :self (|GetRules) :Value (select (== step 2) (|GetLaneDealGood) (|GetLaneDealBad))))
-      (|Label :Caption shown :X 44 :Y 196 :Size 1.6 :Tint {TAN})
-      (|Label :Caption "바꿀 골 칸을 클릭" :X 160 :Y 212 :Size 0.9 :Tint {TAN})
-      (elif (|LaneDealReady)
-        (|Panel :X 30 :Y 150 :W 330 :H 76 :Tint {DARK})
-        (|Label :Caption "철문 아래에 쪽지가 있다" :X 44 :Y 162 :Size 0.95 :Tint {ORANGE})
-        (|Label :Caption "작업실(TAB)에서 철문을 클릭" :X 44 :Y 194 :Size 0.82 :Tint {TAN})))))''')
+    (elif (|LaneDealReady)
+      (|Panel :X 30 :Y 150 :W 330 :H 76 :Tint {DARK})
+      (|Label :Caption "철문 아래에 쪽지가 있다" :X 44 :Y 162 :Size 0.95 :Tint {ORANGE})
+      (|Label :Caption "작업실(TAB)에서 철문을 클릭" :X 44 :Y 194 :Size 0.82 :Tint {TAN}))))''')
     fn(HUD, 'DrawRoom', [], f'''
 (fn DrawRoom ()
   (|Panel :X 50.0 :Y 607.0 :W 675.0 :H 85.0 :Tint "(R=0.016,G=0.01,B=0.008,A=0.86)")
@@ -212,7 +180,7 @@ with helper['toolset_registry'].tool_raising_exceptions():
     insert_call(HUD, 'UpdateBoard', helper['is_entry'], 'TickLaneDeal')
     insert_call(HUD, 'DrawTable', lambda i: i.type_id == '|DrawBumperSlots', 'DrawLaneDeal')
 
-    # EditCell ignores clicks while a deal is open (the pocket clicks also reach it, through PickCell -> -1)
+    # EditCell ignores clicks while the deal cards are open
     if fresh:
         g = Graph(HUD, 'EditCell')
         entry = next(i for i in helper['infos_of'](g.g) if helper['is_entry'](i))
@@ -223,17 +191,19 @@ with helper['toolset_registry'].tool_raising_exceptions():
         put(first[0], g.tail)
     B.compile_blueprint(HUD, warnings_as_errors=True)
 
-    # the mouse click must reach InsideRect as (x, y) and PickLane as (location, direction)
+    # the mouse click must reach InsideRect as (x, y)
     infos = helper['infos_of'](B.get_graph(HUD, 'TickLaneDeal'))
     def source_names(info, want):
         src = list(helper['pin'](info, want).connected_pins)
         return [p.name for s in src for p in B._get_node_info(s.node).output_pins if p.pin_id.index_id == s.index_id]
     rect = next(i for i in infos if i.type_id == '|InsideRect')
-    pick = next(i for i in infos if i.type_id == '|PickLane')
-    wiring = (source_names(rect, 'PointX'), source_names(rect, 'PointY'), source_names(pick, 'Origin'), source_names(pick, 'Direction'))
-    u.log('LANE_DEAL_WIRING %s' % (wiring,))
-    assert wiring[2] == ['WorldLocation'] and wiring[3] == ['WorldDirection'], wiring
-    assert wiring[0] != wiring[1] and 'ReturnValue' not in wiring[0] + wiring[1], wiring
+    wiring = (source_names(rect, 'PointX'), source_names(rect, 'PointY'))
+    assert wiring == (['PointX'], ['PointY']), wiring
+
+    # the pocket-clicking step is gone: drop its ray pick (after TickLaneDeal no longer calls it)
+    if 'PickLane' in [g.get_name() for g in B.list_graphs(TABLE)]:
+        B.remove_function_graph(TABLE, 'PickLane')
+    B.compile_blueprint(TABLE, warnings_as_errors=True)
 
     # ---- door: a pending deal takes the click instead of the observation slot
     fn(DOOR, 'TickDoor', [('Delta', 'float')], f'''
