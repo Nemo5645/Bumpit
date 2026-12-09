@@ -44,3 +44,23 @@
 - `DashWingL/R`은 메시를 비워 표시하지 않는다.
 - 레벨 `BumpitCell`의 `BP_PinballTable_C_0` 인스턴스에도 같은 메시를 지정했다.
 - 색: 파랑 (0, 0.36, 0.81), 초록 (0.46, 0.79, 0.012), Glow 0.35. 테두리 (0.004, 0.004, 0.004).
+
+### 2026-12-10 느린 공도 대쉬·복사 판 발동
+
+- 증상: 발판 위를 지나가도 대쉬가 발동하지 않았다. 한 프레임에 40 밖에서 36 안으로 건너뛰는 빠른 공만 발동했다.
+- 원인: `ProcessActionBall`은 매 프레임 `PadInside = 거리 < 40`으로 덮어쓰고, `PadInside`가 꺼져 있을 때만 발동했다(경로 < 36). 느린 공은 36~40 구간에서 `PadInside`부터 켜져 이후 중심을 지나도 발동하지 않았다.
+- 수정: `PadInside = 거리 < 40 AND (PadInside OR 경로 < 36)`. 실제로 발동 반경에 닿았을 때 켜지고 40 밖으로 나가면 꺼진다. 가장자리에 멈춘 공이 매 프레임 소모하지 않는 기존 성질은 유지된다. 적용 스크립트 `Tools/apply_dash_hysteresis.py`(1회용, `apply_dash_reach.py` 다음에 실행).
+- 확인: 중심에서 0/20/30 옆을 속도 150/400/1000으로 실제 물리로 굴려 모두 1회 발동. `dash_reach_playtest.py` 5개, `action_tiles_playtest.py` 88개 통과.
+
+### 2026-12-10 공 트레일·범퍼별 충돌 이펙트
+- 에셋: `Content/Bumpit/FX/` — `M_FX_Glow`(가산 발광, 인스턴스 커스텀 데이터 0=밝기, 1~3=색), `MI_FX_Trail`, `MI_FX_Ring`, `BP_BallTrail`, `BP_ImpactFX`.
+- 트레일: 테이블 BeginPlay → `SpawnBallTrails`가 이름에 "Ball"이 든 컴포넌트(Ball, SplitBall, CopyBall00~47)마다 `BP_BallTrail`을 하나씩 만들고 Target을 지정. 트레일은 PostPhysics에서 공 위치 14개를 기록해 구 13개를 늘여 이음. 머리 굵기는 공 지름(약 19)에 맞춰 느릴 때 14, 빠를 때 19이고 꼬리로 갈수록 가늘어짐. 속도 200→1300 사이에서 굵기·밝기가 커지고 색이 파랑→주황. 굵기 상수는 TrailTick의 19.0·0.75·0.25. 공이 숨겨지거나 물리가 꺼지면 숨김, 150 이상 순간이동하면 기록을 비움.
+- 충돌: `SpawnBumperHitFX`의 범퍼별 깜빡임 뒤에 `ImpactFXAt(Kind, ImpactPoint, ImpactNormal)` 호출. Kind 0 원형, 1/2 좌우 반사판, 3 폭발, 4 자석, 5 골드, 6 워프, 7 스피너. 종류별 색·고리 크기(자석은 줄어듦)·수명·불꽃 수/속도/방향은 `BP_ImpactFX`의 기본값 배열(ColR/G/B, RingFrom/To, Life, Sparks_0, SparkSpeed, DirBias, UpBias)에서 고침.
+- 범퍼별 모양(같은 날 2차): 폭발을 뺀 모든 범퍼(원형·반사판·스피너·자석·골드·워프)는 고리 선 굵기 0.4배(폭발은 고리 2.1배까지, 불꽃 11개·속도 540·굵기 3.8로 조금 작게)(`RingThick`)·불꽃 굵기 2.5(`SparkWidth`)로 얇게. 골드는 고리 없이 납작한 원기둥 코인 24개(크기 9, 속도 430)가 위로 솟았다가 중력(`Gravity` -1300)으로 판 위에 떨어지며 반짝임(`Flicker`). 워프는 고리 없이 보라 입자 32개가 반지름 26·높이 50 기둥(굵기 4.5, 1.4초)(`SpawnRadius`/`SpawnHeight`)에 떠서 깜빡이고, 범퍼 쪽(충돌 지점)과 `ApplyGimmick`의 순간이동 직후 공이 도착한 위치 두 곳에 뿌림.
+- 자석 당김 호: `BP_MagnetArcs`(테이블 BeginPlay의 `SpawnMagnetArcs`가 생성, 테이블 변수 `MagnetArcs`). `PullBall`에서 힘을 준 직후 `AddArcs(자석 위치, 공 위치, 1-거리/반경)`을 불러 자석을 중심으로 공 쪽을 향한 보라 호 3개를 공→자석 방향으로 흘려 그림(연하게, 세기 비례). 호 모양은 `M_FX_Glow` 커스텀 데이터 4(호 범위), 선 굵기 배율은 5번.
+- 테스트: `Tests/fx_playtest.py` (19개 통과). action_tiles 88, gimmick 42, dash_reach 5도 통과.
+
+### 2026-12-10 콤보 화면 흔들림 상한
+- 전에는 50콤보 이상(마지막 단계 T4)에서 흔들림 배율 `1 + ShakeComboGrowth × (콤보 − 단계 시작)`이 끝없이 커졌음.
+- `BumperShake`에서 이 배율을 `Min(배율, ShakeMaxScale)`로 자름. `ShakeMaxScale`은 예전 버전(3.5배 상한)에서 남아 쓰이지 않던 변수를 다시 연결한 것이고 기본값을 1.5로 바꿈. 각 단계의 기본 흔들림 크기(T0~T4 셰이크 에셋)는 그대로라 단계가 오르는 느낌은 유지됨.
+- 테스트: `Tests/fx_playtest.py`에 80연속 타격 → 마지막 단계, 배율 = 1.5 검사 추가(21개 통과).
