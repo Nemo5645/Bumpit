@@ -38,7 +38,8 @@ def exercise(h):
     for stage, want in ((2, False), (3, False), (4, True)):
         call(r, 'TestSetRound', stage); call(r, 'CheckLaneDeal')
         check(p(r, 'LaneDealPending') == want, f'Stage {stage} start: deal pending = {want}')
-    check(call(h, 'LaneDealReady') and '쪽지' in str(p(h, 'Message')), 'Deal is ready and announced after three cleared stages')
+    call(h, 'AnnounceLaneDeal')
+    check(call(h, 'LaneDealReady') and '철문' in str(p(h, 'Message')), 'Deal is ready and announced after three cleared stages')
     check(call(h, 'ObstacleModalOpen'), 'Obstacle card modal would be open (balls bought, choice pending)')
 
     call(h, 'OpenLaneDeal')

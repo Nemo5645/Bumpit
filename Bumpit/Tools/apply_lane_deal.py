@@ -2,7 +2,8 @@
 UnrealEditor-Cmd.exe Bumpit.uproject -run=pythonscript -script=<this file> -unattended -nullrhi -culture=en
 
   - After every third cleared stage (stages 4, 7, 10, ... start) BP_RoundRules.LaneDealPending is set
-    (CheckLaneDeal, called from AdvanceRound) and the message says a note came in under the door.
+    (CheckLaneDeal, called from AdvanceRound); NextStage's message (AnnounceLaneDeal) and a panel on the table say a
+    note came in under the door until the deal is opened.
   - In the workshop, aiming at the cell door then shows "문 아래 쪽지 · 클릭" and the click opens the deal instead of
     the observation slot (BP_CellDoor.TickDoor -> BP_BumpitHUD.OpenLaneDeal); the HUD moves to the table.
   - On the table three of the four deals (LaneDealGoods / LaneDealBads, in halves like LaneSet) are offered, each a
@@ -180,7 +181,11 @@ with helper['toolset_registry'].tool_raising_exceptions():
       (|Label :Caption (select (== step 2) "좋은 배율 놓기 (1/2)" "나쁜 배율 놓기 (2/2)") :X 44 :Y 162 :Size 0.95 :Tint {ORANGE})
       (bind shown (|LaneText :self (|GetRules) :Value (select (== step 2) (|GetLaneDealGood) (|GetLaneDealBad))))
       (|Label :Caption shown :X 44 :Y 196 :Size 1.6 :Tint {TAN})
-      (|Label :Caption "바꿀 골 칸을 클릭" :X 160 :Y 212 :Size 0.9 :Tint {TAN}))))''')
+      (|Label :Caption "바꿀 골 칸을 클릭" :X 160 :Y 212 :Size 0.9 :Tint {TAN})
+      (elif (|LaneDealReady)
+        (|Panel :X 30 :Y 150 :W 330 :H 76 :Tint {DARK})
+        (|Label :Caption "철문 아래에 쪽지가 있다" :X 44 :Y 162 :Size 0.95 :Tint {ORANGE})
+        (|Label :Caption "작업실(TAB)에서 철문을 클릭" :X 44 :Y 194 :Size 0.82 :Tint {TAN})))))''')
     fn(HUD, 'DrawRoom', [], f'''
 (fn DrawRoom ()
   (|Panel :X 50.0 :Y 607.0 :W 675.0 :H 85.0 :Tint "(R=0.016,G=0.01,B=0.008,A=0.86)")
@@ -197,6 +202,13 @@ with helper['toolset_registry'].tool_raising_exceptions():
     (else
       (return (or (== (|GetStation) 2) (not (|IsBoardLocked :self (|GetRules))))))))''')
     B.compile_blueprint(HUD, warnings_as_errors=True)
+    # NextStage writes its ready message after AdvanceRound: announce the note after it
+    fn(HUD, 'AnnounceLaneDeal', [], '''
+(fn AnnounceLaneDeal ()
+  (if (|LaneDealReady)
+    (|SetMessage "철문 아래로 쪽지가 들어왔다 · 작업실(TAB)에서 철문을 클릭")))''')
+    B.compile_blueprint(HUD)
+    insert_call(HUD, 'NextStage', lambda i: i.type_id == '|RefreshBall', 'AnnounceLaneDeal')
     insert_call(HUD, 'UpdateBoard', helper['is_entry'], 'TickLaneDeal')
     insert_call(HUD, 'DrawTable', lambda i: i.type_id == '|DrawBumperSlots', 'DrawLaneDeal')
 
