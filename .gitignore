@@ -4,3 +4,5 @@ Intermediate/
 Saved/
 .vs/
 *.sln
+# cook logs written by packaging
+**/Build/*/FileOpenOrder/
