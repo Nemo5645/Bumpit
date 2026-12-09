@@ -3,8 +3,8 @@ UnrealEditor-Cmd.exe Bumpit.uproject -run=pythonscript -script=<this file> -unat
 
   - ESC opens a menu over the game and pauses it (Game|SetGamePaused; the HUD keeps ticking so the menu works):
     계속하기 (close), 재시작 (BP_RoundRules.RestartGame: reloads the level), 설정.
-  - 설정: sound volume in 10% steps (SM_MenuVolume overrides the Master class and the cell door's own class, which is
-    not under Master) and window mode (창 / 전체 창). ESC on the settings page goes back, ESC on the main page closes.
+  - 설정: sound volume in 10% steps only (SM_MenuVolume overrides the Master class and the cell door's own class,
+    which is not under Master). ESC on the settings page goes back, ESC on the main page closes.
   - While the menu is open UpdateBoard returns at once, so no game input gets through.
   - In PIE the editor's "stop" key is Escape too: rebind it (Editor Preferences > Keyboard Shortcuts > Stop) to try ESC
     there; a packaged game gets ESC as is.
@@ -80,23 +80,6 @@ with helper['toolset_registry'].tool_raising_exceptions():
   (|SetMenuVolume (/ (Math|Float|Clamp(Float) :Value (Math|Float|Round (* (+ (|GetMenuVolume) Step) 10.0)) :Min 0.0 :Max 10.0) 10.0))
 {overrides}
   (Audio|PushSoundMixModifier :InSoundMixModifier "{MIX}"))''')
-    # EWindowMode compared as a byte (Windowed = 2): the DSL's == won't take the enum
-    new = 'IsWindowed' not in [x.get_name() for x in B.list_graphs(HUD)]
-    g = Graph(HUD, 'IsWindowed', clear=True)
-    if new:
-        g.e.add_graph_output_parameter('ReturnValue', B._make_variable_type('bool'))
-    settings = g.action('/Script/Engine.GameUserSettings:GetGameUserSettings').find_output_pin('ReturnValue')
-    mode = g.call('/Script/Engine.GameUserSettings:GetFullscreenMode', self=settings).find_output_pin('ReturnValue')
-    g.ret(g.math('EqualEqual_ByteByte', mode, 2))
-    B.compile_blueprint(HUD, warnings_as_errors=True)
-    fn(HUD, 'ToggleWindowMode', [], '''
-(fn ToggleWindowMode ()
-  (bind s (Settings|GetGameUserSettings))
-  (if (|IsWindowed)
-    (Settings|SetFullscreenMode :self s :InFullscreenMode "WindowedFullscreen")
-    (else
-      (Settings|SetFullscreenMode :self s :InFullscreenMode "Windowed")))
-  (Settings|ApplySettings :self s :bCheckForCommandLineOverrides false))''')
     B.compile_blueprint(HUD, warnings_as_errors=True)
 
     fn(HUD, 'TickPauseMenu', [], f'''
@@ -125,14 +108,12 @@ with helper['toolset_registry'].tool_raising_exceptions():
               (elif {inside(X + W - 50, ROWS[0], 50)}
                 (|ChangeVolume :Step 0.1)
                 (elif {inside(X, ROWS[1])}
-                  (|ToggleWindowMode)
-                  (elif {inside(X, ROWS[2])}
-                    (|SetMenuPage 0)))))))))))''')
+                  (|SetMenuPage 0))))))))))''')
     fn(HUD, 'DrawPauseMenu', [], f'''
 (fn DrawPauseMenu ()
   (if (|GetMenuOpen)
     (|Panel :X -2000 :Y -2000 :W 5200 :H 4740 :Tint {DIM})
-    (|Panel :X 440 :Y 200 :W 320 :H 270 :Tint {DARK})
+    (|Panel :X 440 :Y 200 :W 320 :H (select (== (|GetMenuPage) 0) 270.0 210.0) :Tint {DARK})
     (if (== (|GetMenuPage) 0)
       (|LabelCentered :Caption "일시정지" :CenterX 600 :Y 222 :Size 1.3 :Tint {ORANGE}){button('"계속하기"', ROWS[0])}{button('"재시작"', ROWS[1])}{button('"설정"', ROWS[2])}
       (else
@@ -141,7 +122,12 @@ with helper['toolset_registry'].tool_raising_exceptions():
         (|LabelCentered :Caption "-" :CenterX {X + 25} :Y {ROWS[0] + 6} :Size 1.4 :Tint {TAN})
         (|Panel :X {X + W - 50} :Y {ROWS[0]} :W 50 :H {H} :Tint {CARD})
         (|LabelCentered :Caption "+" :CenterX {X + W - 25} :Y {ROWS[0] + 6} :Size 1.4 :Tint {TAN})
-        (|LabelCentered :Caption (Utilities|String|BuildString(Integer) "" "소리 " (Math|Float|Round (* (|GetMenuVolume) 100.0)) "%") :CenterX 600 :Y {ROWS[0] + 10} :Size 1.0 :Tint {TAN}){button('(select (|IsWindowed) "화면: 창" "화면: 전체 창")', ROWS[1])}{button('"뒤로"', ROWS[2])}))))''')
+        (|LabelCentered :Caption (Utilities|String|BuildString(Integer) "" "소리 " (Math|Float|Round (* (|GetMenuVolume) 100.0)) "%") :CenterX 600 :Y {ROWS[0] + 10} :Size 1.0 :Tint {TAN}){button('"뒤로"', ROWS[1])}))))''')
+    B.compile_blueprint(HUD, warnings_as_errors=True)
+    # settings used to have a window-mode row: drop its functions once nothing calls them
+    for old in ('ToggleWindowMode', 'IsWindowed'):
+        if old in [x.get_name() for x in B.list_graphs(HUD)]:
+            B.remove_function_graph(HUD, old)
     B.compile_blueprint(HUD, warnings_as_errors=True)
 
     # ESC is read after UpdateBoard (which returns at once while the menu is open); the menu draws over everything

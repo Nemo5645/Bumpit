@@ -1,7 +1,7 @@
 """Live PIE checks for apply_pause_menu.py: the menu pauses the game, blocks game input, changes the volume and
 restarts. Launch the editor with -ExecutePythonScript=<this file> -unattended. Writes Saved/Tests/pause_menu_test.json
 and quits. The ESC key and the menu clicks are not simulated: OpenMenu / CloseMenu / ChangeVolume / RestartFromMenu are
-called the way TickPauseMenu calls them. Window mode is only read, not switched (it would resize the editor).
+called the way TickPauseMenu calls them.
 """
 import json, sys, time, traceback
 from pathlib import Path
@@ -50,7 +50,7 @@ def exercise(h):
     for _ in range(12): call(h, 'ChangeVolume', -0.1)
     check(p(h, 'MenuVolume') == 0.0, 'Volume stops at 0%')
     call(h, 'ChangeVolume', 1.0)
-    check(isinstance(call(h, 'IsWindowed'), bool), 'The window mode can be read')
+    check(not any(n in [x.get_name() for x in B.list_graphs(HUD)] for n in ('IsWindowed', 'ToggleWindowMode')), 'Settings hold the volume only')
     call(h, 'TestMenuPage', 1)
     for _ in range(4): yield
     u.SystemLibrary.execute_console_command(world, 'Shot showui', pc)  # settings page
